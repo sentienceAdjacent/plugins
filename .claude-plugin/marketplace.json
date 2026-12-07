@@ -12,8 +12,8 @@
       "homepage": "https://github.com/sentienceAdjacent/onenote-mcp",
       "source": {
         "source": "archive",
-        "url": "https://github.com/sentienceAdjacent/onenote-mcp/releases/download/v0.13.0-rc.1/onenote-com-mcp-0.13.0-rc.1-win-x64.zip",
-        "sha256": "ed6d3e81a483ead130581798d5eae73384aaac53ce4f5deee08ec01ad574eea5"
+        "url": "https://github.com/sentienceAdjacent/onenote-mcp/releases/download/v0.13.0-rc.2/onenote-com-mcp-0.13.0-rc.2-win-x64.zip",
+        "sha256": "dcb88910676ef5bacd7294974c3bd2fb41b1bb9b044e88e67e23af48e29bebf4"
       }
     },
     {
@@ -24,7 +24,8 @@
         "source": "git-subdir",
         "url": "sentienceAdjacent/onenote-mcp",
         "path": "guide-plugin",
-        "sha": "355d8b1c93fd708e7dbf51694051c516dce17a27"
+        "sha": "de7b506be634466baf2ef25e9f748e3fa82bdaf3",
+        "ref": "v0.13.0-rc.2"
       }
     }
   ]
