@@ -6,16 +6,18 @@ A Claude Code plugin marketplace for sentienceAdjacent's plugins and skills.
 
 ```text
 /plugin marketplace add sentienceAdjacent/plugins
-/plugin install onenote@sentienceadjacent
+/plugin install onenote-com-mcp@sentienceadjacent
 ```
 
-Update with `/plugin marketplace update sentienceadjacent`, and remove a plugin with `/plugin uninstall onenote@sentienceadjacent`.
+Update with `/plugin marketplace update sentienceadjacent`, and remove a plugin with `/plugin uninstall onenote-com-mcp@sentienceadjacent`.
+
+Had `onenote@sentienceadjacent`? Uninstall it first (without `--purge`), then install `onenote-com-mcp@sentienceadjacent`. See [Moving from `onenote`](https://github.com/sentienceAdjacent/onenote-mcp#moving-from-onenote).
 
 ## Plugins
 
 | Plugin | What it does | Source |
 |---|---|---|
-| `onenote` | Read and manage OneNote desktop notebooks on Windows through OneNote's COM API. | [sentienceAdjacent/onenote-mcp](https://github.com/sentienceAdjacent/onenote-mcp) |
+| `onenote-com-mcp` | Read and manage OneNote desktop notebooks on Windows through OneNote's COM API. | [sentienceAdjacent/onenote-mcp](https://github.com/sentienceAdjacent/onenote-mcp) |
 
 ## How pins are updated
 
