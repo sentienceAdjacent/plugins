@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 # Pins each plugin listed in .github/sources.json to its newest release.
 #
-# For each row {plugin, repo, asset, since}: find the newest non-draft release of `repo` whose tag is
-# v<semver> (prereleases included) and not older than `since`, download its `asset` (with {version}
-# filled in) and the asset's own .sha256, check the zip against it, and write the release url and
-# sha256 into that plugin's archive entry in .claude-plugin/marketplace.json.
+# Each row names a plugin, its repo, an optional `since` and a `type` (default "archive"). For every
+# row: find the newest non-draft release of `repo` whose tag is v<semver> (prereleases included) and not
+# older than `since`, then pin it in that plugin's entry in .claude-plugin/marketplace.json:
 #
-# The pin only moves forward by semver. An all-zero sha256 means "never released", so the first
-# release always pins. The script only edits the catalog; the sync workflow validates and commits.
+#   archive    {plugin, repo, asset, since}: download its `asset` (with {version} filled in) and the
+#              asset's own .sha256, check the zip against it, and write the release url and sha256.
+#              An all-zero sha256 means "never released", so the first release always pins.
+#   git-subdir {plugin, repo, type, path, since}: read the tag's commit, check that `path` holds a
+#              .claude-plugin/plugin.json naming the plugin at that commit, and write the tag as `ref`
+#              and the commit as `sha` (Claude Code checks out `sha`, so a moved tag changes nothing).
+#              An entry whose `ref` isn't v<semver> (none, or a branch) is a hand pin: the first
+#              release at or after `since` replaces it, and until then it is left alone.
+#
+# The pin only moves forward by semver. The script only edits the catalog; the sync workflow
+# validates and commits.
 #
 # Needs: bash, gh (GH_TOKEN set), jq, sha256sum.
 # Env overrides, for local runs: SYNC_SOURCES, SYNC_MARKETPLACE, SYNC_SUMMARY (a file that gets one
@@ -62,26 +70,45 @@ rows=$(jq length "$sources")
 for (( n = 0; n < rows; n++ )); do
   plugin=$(jq -r ".[$n].plugin" "$sources")
   repo=$(jq -r ".[$n].repo" "$sources")
-  asset_template=$(jq -r ".[$n].asset" "$sources")
+  type=$(jq -r ".[$n].type // \"archive\"" "$sources")
   since=$(jq -r ".[$n].since // empty" "$sources")
-  [[ $asset_template == *'{version}'* ]] || fail "$sources row $n: asset '$asset_template' has no {version}."
   [[ -z $since || $since =~ $version_pattern ]] || fail "$sources row $n: since '$since' is not semver."
 
   [[ $(jq --arg p "$plugin" '[.plugins[] | select(.name == $p)] | length' "$catalog") == 1 ]] \
     || fail "$catalog has no single '$plugin' entry."
   current_url=$(jq -r --arg p "$plugin" '.plugins[] | select(.name == $p) | .source.url' "$catalog")
-  current_sha=$(jq -r --arg p "$plugin" '.plugins[] | select(.name == $p) | .source.sha256' "$catalog")
 
-  # The pinned version, unless the entry has never been released.
+  # The pinned version, unless the entry has never been pinned to a release.
   current=
-  if [[ $current_sha != "$zero" ]]; then
-    prefix="https://github.com/$repo/releases/download/v"
-    [[ $current_url == "$prefix"* ]] || fail "$plugin: can't read the pinned version from '$current_url'."
-    rest=${current_url#"$prefix"}
-    current=${rest%%/*}
-    [[ $current =~ $version_pattern && $rest == "$current/${asset_template//\{version\}/$current}" ]] \
-      || fail "$plugin: can't read the pinned version from '$current_url'."
-  fi
+  case $type in
+    archive)
+      asset_template=$(jq -r ".[$n].asset" "$sources")
+      [[ $asset_template == *'{version}'* ]] || fail "$sources row $n: asset '$asset_template' has no {version}."
+      current_sha=$(jq -r --arg p "$plugin" '.plugins[] | select(.name == $p) | .source.sha256' "$catalog")
+      if [[ $current_sha != "$zero" ]]; then
+        prefix="https://github.com/$repo/releases/download/v"
+        [[ $current_url == "$prefix"* ]] || fail "$plugin: can't read the pinned version from '$current_url'."
+        rest=${current_url#"$prefix"}
+        current=${rest%%/*}
+        [[ $current =~ $version_pattern && $rest == "$current/${asset_template//\{version\}/$current}" ]] \
+          || fail "$plugin: can't read the pinned version from '$current_url'."
+      fi
+      ;;
+    git-subdir)
+      path=$(jq -r ".[$n].path // empty" "$sources")
+      [[ -n $path && $path != /* && $path != *..* ]] || fail "$sources row $n: a git-subdir row needs a relative path."
+      [[ $(jq -r --arg p "$plugin" '.plugins[] | select(.name == $p) | .source.source' "$catalog") == git-subdir \
+        && $(jq -r --arg p "$plugin" '.plugins[] | select(.name == $p) | .source.path' "$catalog") == "$path" ]] \
+        || fail "$plugin: its catalog entry isn't a git-subdir source with path '$path'."
+      [[ $current_url == "$repo" || $current_url == "https://github.com/$repo" || $current_url == "https://github.com/$repo.git" ]] \
+        || fail "$plugin: its catalog entry's url '$current_url' isn't $repo."
+      current_ref=$(jq -r --arg p "$plugin" '.plugins[] | select(.name == $p) | .source.ref // empty' "$catalog")
+      if [[ $current_ref == v* && ${current_ref#v} =~ $version_pattern ]]; then current=${current_ref#v}; fi
+      ;;
+    *)
+      fail "$sources row $n: unknown type '$type' (archive or git-subdir)."
+      ;;
+  esac
 
   # The newest release by semver, prereleases included, ignoring tags that aren't v<semver>.
   tags=$(gh release list -R "$repo" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')
@@ -109,6 +136,23 @@ for (( n = 0; n < rows; n++ )); do
   fi
 
   tag=v$newest
+
+  if [[ $type == git-subdir ]]; then
+    commit=$(gh api "repos/$repo/commits/$tag" --jq .sha) || fail "$plugin: can't read the commit of $repo $tag."
+    [[ $commit =~ ^[0-9a-f]{40}$ ]] || fail "$plugin: can't read the commit of $repo $tag ('$commit')."
+    manifest=$(gh api "repos/$repo/contents/$path/.claude-plugin/plugin.json?ref=$commit" -H 'Accept: application/vnd.github.raw') \
+      || fail "$plugin: $repo $tag has no $path/.claude-plugin/plugin.json."
+    [[ $(jq -r '.name // empty' <<< "$manifest") == "$plugin" ]] \
+      || fail "$plugin: $path/.claude-plugin/plugin.json at $repo $tag names another plugin."
+    jq --indent 2 --arg p "$plugin" --arg ref "$tag" --arg sha "$commit" \
+      '(.plugins[] | select(.name == $p) | .source) |= (.ref = $ref | .sha = $sha)' \
+      "$catalog" > "$catalog.tmp"
+    mv "$catalog.tmp" "$catalog"
+    echo "$plugin: pinned $tag (commit $commit)${current:+, was v$current}."
+    if [[ -n $summary ]]; then echo "$plugin $tag" >> "$summary"; fi
+    continue
+  fi
+
   file=${asset_template//\{version\}/$newest}
   names=$(gh release view "$tag" -R "$repo" --json assets --jq '.assets[].name')
   grep -qxF -- "$file" <<< "$names" && grep -qxF -- "$file.sha256" <<< "$names" \

@@ -18,10 +18,11 @@ Had `onenote@sentienceadjacent`? Uninstall it first (without `--purge`), then in
 | Plugin | What it does | Source |
 |---|---|---|
 | `onenote-com-mcp` | Read and manage OneNote desktop notebooks on Windows through OneNote's COM API. | [sentienceAdjacent/onenote-mcp](https://github.com/sentienceAdjacent/onenote-mcp) |
+| `onenote-com-mcp-guide` | The OneNote MCP guide for the Claude desktop app's chat, which can't use the plugin's own; install it in the desktop app, not in Claude Code. | [sentienceAdjacent/onenote-mcp](https://github.com/sentienceAdjacent/onenote-mcp) (`guide-plugin/`) |
 
 ## How pins are updated
 
-Each plugin built from releases is listed in `.github/sources.json`. After each release, run the `sync` workflow with `gh workflow run sync -R sentienceAdjacent/plugins`. Its daily run is only a backstop: GitHub pauses scheduled workflows in a public repo after 60 days without activity (re-enable it from the Actions tab). For each plugin it finds the newest release by semver (prereleases included), downloads the release zip and its `.sha256`, checks one against the other, and commits the new `url` and `sha256` to `.claude-plugin/marketplace.json`. A pin only moves forward, and an all-zero `sha256` means the plugin hasn't been released yet. The workflow uses only this repo's own `GITHUB_TOKEN`; no other repo can write here.
+Each plugin built from releases is listed in `.github/sources.json`. After each release, run the `sync` workflow with `gh workflow run sync -R sentienceAdjacent/plugins`. Its daily run is only a backstop: GitHub pauses scheduled workflows in a public repo after 60 days without activity (re-enable it from the Actions tab). For each plugin it finds the newest release by semver (prereleases included), downloads the release zip and its `.sha256`, checks one against the other, and commits the new `url` and `sha256` to `.claude-plugin/marketplace.json`. A plugin fetched from Git (a `git-subdir` row with a `path`) is pinned to the release's tag (`ref`) and its commit (`sha`) instead, after checking that the tag's `path` holds a `plugin.json` with the plugin's name. A pin only moves forward, and an all-zero `sha256` means the plugin hasn't been released yet. The workflow uses only this repo's own `GITHUB_TOKEN`; no other repo can write here.
 
 ## Licences
 
