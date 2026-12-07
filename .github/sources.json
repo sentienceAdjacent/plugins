@@ -4,5 +4,12 @@
     "repo": "sentienceAdjacent/onenote-mcp",
     "asset": "onenote-com-mcp-{version}-win-x64.zip",
     "since": "0.13.0-rc.1"
+  },
+  {
+    "plugin": "onenote-com-mcp-guide",
+    "repo": "sentienceAdjacent/onenote-mcp",
+    "type": "git-subdir",
+    "path": "guide-plugin",
+    "since": "0.13.0-rc.2"
   }
 ]
