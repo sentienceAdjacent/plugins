@@ -1,8 +1,8 @@
 [
   {
-    "plugin": "onenote",
+    "plugin": "onenote-com-mcp",
     "repo": "sentienceAdjacent/onenote-mcp",
-    "asset": "onenote-{version}-win-x64.zip",
-    "since": "0.4.0-rc.4"
+    "asset": "onenote-com-mcp-{version}-win-x64.zip",
+    "since": "0.13.0-rc.1"
   }
 ]
