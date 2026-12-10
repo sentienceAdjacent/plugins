@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Pins each plugin listed in .github/sources.json to its newest release.
+# Pins each plugin listed in .github/sources.json to its newest stable release.
 #
 # Each row names a plugin, its repo, an optional `since` and a `type` (default "archive"). For every
-# row: find the newest non-draft release of `repo` whose tag is v<semver> (prereleases included) and not
-# older than `since`, then pin it in that plugin's entry in .claude-plugin/marketplace.json:
+# row: find the newest stable release of `repo` (not a draft, not marked as a prerelease, and a tag
+# v<major>.<minor>.<patch> with no prerelease part) not older than `since`, then pin it in that plugin's entry in .claude-plugin/marketplace.json:
 #
 #   archive    {plugin, repo, asset, since}: download its `asset` (with {version} filled in) and the
 #              asset's own .sha256, check the zip against it, and write the release url and sha256.
@@ -14,6 +14,8 @@
 #              An entry whose `ref` isn't v<semver> (none, or a branch) is a hand pin: the first
 #              release at or after `since` replaces it, and until then it is left alone.
 #
+# Prereleases are never pinned, so a release candidate never reaches every user (onenote-mcp #338;
+# before 2026-12-10 they were). A pin already on a prerelease stays until a newer stable release.
 # The pin only moves forward by semver. The script only edits the catalog; the sync workflow
 # validates and commits.
 #
@@ -110,18 +112,20 @@ for (( n = 0; n < rows; n++ )); do
       ;;
   esac
 
-  # The newest release by semver, prereleases included, ignoring tags that aren't v<semver>.
-  tags=$(gh release list -R "$repo" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')
+  # The newest stable release by semver: no drafts, nothing GitHub marks as a prerelease, and no tag
+  # with a prerelease part even if it isn't marked; tags that aren't v<semver> are ignored.
+  tags=$(gh release list -R "$repo" --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')
   newest=
   while IFS= read -r tag; do
     version=${tag#v}
     [[ $tag == v* && $version =~ $version_pattern ]] || continue
+    [[ $version == *-* ]] && continue
     if [[ -n $since ]] && semver_gt "$since" "$version"; then continue; fi
     if [[ -z $newest ]] || semver_gt "$version" "$newest"; then newest=$version; fi
   done <<< "$tags"
 
   if [[ -z $newest ]]; then
-    echo "$plugin: $repo has no release${since:+ at or after $since} yet; catalog left alone."
+    echo "$plugin: $repo has no stable release${since:+ at or after $since} yet; catalog left alone."
     continue
   fi
   if [[ -n $current ]]; then
