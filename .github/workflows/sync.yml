@@ -1,10 +1,14 @@
 name: sync
 
-# Pins each plugin in .github/sources.json to its newest release (scripts/sync.sh), validates the
-# catalog, and commits the change to main as github-actions[bot]. This repo pulls: no other repo
-# holds a token that can write here. Run it by hand after a release with
+# Pins each plugin in .github/sources.json to its newest stable release (scripts/sync.sh; prereleases
+# are never pinned), validates the catalog, and commits the change to main as github-actions[bot].
+# No other repo holds a token that can change files here. onenote-mcp's release workflow starts this
+# run after each stable release (its pin-catalog job, onenote-mcp #338), with a token that has only
+# Actions: read and write here: it can start, cancel, re-run, enable and disable workflows and delete
+# run logs, not change the catalog. This run still decides each pin from public releases. If that
+# job fails, run it by hand with
 #   gh workflow run sync -R sentienceAdjacent/plugins
-# or wait for the daily run.
+# or wait for the daily run, a backstop that can start hours late.
 
 on:
   workflow_dispatch:
