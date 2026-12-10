@@ -134,7 +134,7 @@ for (( n = 0; n < rows; n++ )); do
       continue
     fi
     if ! semver_gt "$newest" "$current"; then
-      echo "$plugin: pins v$current; the newest release, v$newest, is older, so the catalog is left alone."
+      echo "$plugin: pins v$current; the newest stable release, v$newest, is older, so the catalog is left alone."
       continue
     fi
   fi
